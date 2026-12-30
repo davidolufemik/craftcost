@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Craft Cost — Production Cost & Workmanship Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- EmailJS SDK (inactive until you paste your keys in app.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="navbar no-print">
+    <div class="nav-inner">
+      <a href="#landing" class="brand" id="navBrand">
+        <img src="logo.png" alt="Craft Cost logo" class="nav-logo" />
+        <span>Craft<span class="accent">Cost</span></span>
+      </a>
+      <nav class="nav-actions">
+        <button class="btn btn-ghost" id="btnShowLogin">Sign In</button>
+        <button class="btn btn-primary" id="btnShowSignup">Get Started</button>
+        <button class="btn btn-ghost hidden" id="btnLogout">Sign Out</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- LANDING PAGE -->
+  <main id="landingView" class="view">
+    <section class="hero">
+      <div class="hero-content">
+        <div class="eyebrow">Production Cost &amp; Quote Software</div>
+        <h1>Stop guessing what it costs to make what you sell.</h1>
+        <p>
+          Whether you bake cakes, sew clothes, build furniture, or work as an artisan on-site—track every material, calculate your workmanship cleanly, show honest discounts, and print crisp PDF cost sheets for your customers.
+        </p>
+        <div class="hero-cta">
+          <button class="btn btn-primary btn-lg" id="heroStart">Create Free Account</button>
+          <button class="btn btn-outline btn-lg" id="heroLogin">Sign In</button>
+        </div>
+      </div>
+      <div class="hero-card">
+        <img src="logo.png" alt="Craft Cost" class="hero-logo" />
+        <div class="sample-preview">
+          <div class="sample-row"><span>Flour, Sugar &amp; Eggs</span><strong>₦18,500</strong></div>
+          <div class="sample-row"><span>Packaging &amp; Board</span><strong>₦3,000</strong></div>
+          <div class="sample-row"><span>Workmanship (25%)</span><strong>₦5,375</strong></div>
+          <div class="sample-row discount"><span>Client Discount</span><strong>-₦1,000</strong></div>
+          <div class="sample-total"><span>Total Cost</span><strong>₦25,875</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="feature-card">
+        <h3>Itemized Material List</h3>
+        <p>Add every ingredient, bolt, fabric, or tool with unit cost and quantity—totals multiply automatically.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Flexible Workmanship</h3>
+        <p>Add your workmanship either as a percentage (%) of production cost or as a flat round figure.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Honest Discounts &amp; PDF</h3>
+        <p>Record client discounts clearly so your profit stays visible, then export a clean PDF invoice/sheet.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- AUTH VIEW (SIGN IN / SIGN UP) -->
+  <section id="authView" class="view hidden">
+    <div class="auth-card">
+      <img src="logo.png" alt="Craft Cost" class="auth-logo" />
+      <div class="auth-tabs">
+        <button class="tab active" data-tab="login" id="tabLogin">Sign In</button>
+        <button class="tab" data-tab="signup" id="tabSignup">Sign Up</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <label>Email Address
+          <input type="email" id="loginEmail" required placeholder="you@example.com" />
+        </label>
+        <label>Password
+          <input type="password" id="loginPassword" required placeholder="Enter password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+
+      <form id="signupForm" class="auth-form hidden">
+        <label>Full Name
+          <input type="text" id="signupName" required placeholder="Your full name" />
+        </label>
+        <label>Business / Craft Name
+          <input type="text" id="signupBusiness" required placeholder="e.g. SweetCrust Bakery" />
+        </label>
+        <label>Phone Number (optional)
+          <input type="tel" id="signupPhone" placeholder="e.g. 0803 000 0000" />
+        </label>
+        <label>Email Address
+          <input type="email" id="signupEmail" required placeholder="you@example.com" />
+        </label>
+        <label>Password
+          <input type="password" id="signupPassword" minlength="6" required placeholder="At least 6 characters" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      </form>
+
+      <p id="authMessage" class="auth-message"></p>
+      <button class="btn btn-ghost btn-block mt-sm" id="btnBackToLanding">← Back to Home</button>
+    </div>
+  </section>
+
+  <!-- DASHBOARD / PRODUCTION COST SHEET -->
+  <section id="appView" class="view hidden">
+    <div class="app-layout">
+      <!-- SIDEBAR: SAVED RECORDS -->
+      <aside class="sidebar no-print">
+        <div class="sidebar-header">
+          <div>
+            <div class="muted small">Signed in as</div>
+            <strong id="sidebarUserName">Business</strong>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnNewSheet">+ New</button>
+        </div>
+        <div class="sidebar-title">Saved Production Sheets</div>
+        <div id="recordsList" class="records-list">
+          <div class="muted small">No saved sheets yet.</div>
+        </div>
+      </aside>
+
+      <!-- MAIN PRINTABLE SHEET -->
+      <div class="sheet-wrapper">
+        <div class="sheet-toolbar no-print">
+          <span id="syncStatus" class="sync-badge">Ready</span>
+          <div class="toolbar-actions">
+            <button class="btn btn-outline" id="btnSaveSheet">Save &amp; Sync</button>
+            <button class="btn btn-primary" id="btnExportPdf">Export PDF</button>
+          </div>
+        </div>
+
+        <div class="cost-sheet" id="printableSheet">
+          <div class="sheet-header">
+            <div class="sheet-brand">
+              <img src="logo.png" alt="Craft Cost" class="sheet-logo" />
+              <div>
+                <h2 id="sheetBusinessDisplay">Your Business Name</h2>
+                <div class="muted small" id="sheetContactDisplay">Powered by Craft Cost</div>
+              </div>
+            </div>
+            <div class="sheet-meta">
+              <div class="meta-label">PRODUCTION COST SHEET</div>
+              <div id="sheetDate" class="muted small"></div>
+            </div>
+          </div>
+
+          <div class="sheet-fields">
+            <label>Project / Item Being Produced
+              <input type="text" id="projectTitle" placeholder="e.g. 2-Tier Chocolate Cake / 3-Piece Suit" />
+            </label>
+            <label>Customer / Client Name (optional)
+              <input type="text" id="customerName" placeholder="e.g. Mrs. Adewale" />
+            </label>
+            <label class="currency-field">Currency
+              <select id="currencySelect">
+                <option value="₦">₦ (NGN)</option>
+                <option value="$">$ (USD)</option>
+                <option value="£">£ (GBP)</option>
+                <option value="€">€ (EUR)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- ITEMS TABLE -->
+          <div class="table-wrap">
+            <table class="cost-table">
+              <thead>
+                <tr>
+                  <th style="width: 44%">Item / Material</th>
+                  <th style="width: 20%" class="num">Unit Cost</th>
+                  <th style="width: 14%" class="num">Qty</th>
+                  <th style="width: 18%" class="num">Line Total</th>
+                  <th style="width: 4%" class="no-print"></th>
+                </tr>
+              </thead>
+              <tbody id="itemsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="no-print add-row-wrap">
+            <button type="button" class="btn btn-outline btn-sm" id="btnAddRow">+ Add Item Row</button>
+          </div>
+
+          <!-- TOTALS BOX -->
+          <div class="totals-section">
+            <div class="totals-notes">
+              <p class="muted small">
+                Prepared using <strong>Craft Cost</strong> — clear production costing, workmanship, and client pricing.
+              </p>
+            </div>
+
+            <div class="totals-box">
+              <div class="total-line">
+                <span>Materials Subtotal</span>
+                <strong id="subtotalDisplay">₦0.00</strong>
+              </div>
+
+              <div class="total-control">
+                <span>Workmanship</span>
+                <div class="inline-inputs no-print">
+                  <select id="workmanshipType">
+                    <option value="percent">%</option>
+                    <option value="amount">Flat</option>
+                  </select>
+                  <input type="number" id="workmanshipValue" min="0" step="0.01" value="0" />
+                </div>
+                <strong id="workmanshipDisplay">₦0.00</strong>
+              </div>
+
+              <div class="total-control discount-line">
+                <span>Discount</span>
+                <div class="inline-inputs no-print">
+                  <select id="discountType">
+                    <option value="amount">Flat</option>
+                    <option value="percent">%</option>
+                  </select>
+                  <input type="number" id="discountValue" min="0" step="0.01" value="0" />
+                </div>
+                <strong id="discountDisplay">-₦0.00</strong>
+              </div>
+
+              <div class="grand-total-line">
+                <span>Total Cost</span>
+                <strong id="grandTotalDisplay">₦0.00</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

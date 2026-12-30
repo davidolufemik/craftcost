@@ -5,11 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Craft Cost — Production Cost & Workmanship Tracker</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- EmailJS SDK (inactive until you paste your keys in app.js) -->
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 </head>
 <body>
-  <!-- TOP NAVIGATION -->
   <header class="navbar no-print">
     <div class="nav-inner">
       <a href="#landing" class="brand" id="navBrand">
@@ -31,7 +29,7 @@
         <div class="eyebrow">Production Cost &amp; Quote Software</div>
         <h1>Stop guessing what it costs to make what you sell.</h1>
         <p>
-          Whether you bake cakes, sew clothes, build furniture, or work as an artisan on-site—track every material, calculate your workmanship cleanly, show honest discounts, and print crisp PDF cost sheets for your customers.
+          Track materials, hidden overheads, workmanship, batch yields, and client discounts—then export a crisp PDF sheet for your customer.
         </p>
         <div class="hero-cta">
           <button class="btn btn-primary btn-lg" id="heroStart">Create Free Account</button>
@@ -41,8 +39,8 @@
       <div class="hero-card">
         <img src="logo.png" alt="Craft Cost" class="hero-logo" />
         <div class="sample-preview">
-          <div class="sample-row"><span>Flour, Sugar &amp; Eggs</span><strong>₦18,500</strong></div>
-          <div class="sample-row"><span>Packaging &amp; Board</span><strong>₦3,000</strong></div>
+          <div class="sample-row"><span>Materials Subtotal</span><strong>₦18,500</strong></div>
+          <div class="sample-row"><span>Overhead (Gas &amp; Packaging)</span><strong>₦3,000</strong></div>
           <div class="sample-row"><span>Workmanship (25%)</span><strong>₦5,375</strong></div>
           <div class="sample-row discount"><span>Client Discount</span><strong>-₦1,000</strong></div>
           <div class="sample-total"><span>Total Cost</span><strong>₦25,875</strong></div>
@@ -52,21 +50,21 @@
 
     <section class="features">
       <div class="feature-card">
-        <h3>Itemized Material List</h3>
-        <p>Add every ingredient, bolt, fabric, or tool with unit cost and quantity—totals multiply automatically.</p>
+        <h3>Itemized Materials &amp; Yield</h3>
+        <p>Calculate line totals automatically and divide by batch yield to see exact cost per unit.</p>
       </div>
       <div class="feature-card">
-        <h3>Flexible Workmanship</h3>
-        <p>Add your workmanship either as a percentage (%) of production cost or as a flat round figure.</p>
+        <h3>Overhead &amp; Workmanship</h3>
+        <p>Account for fuel, packaging, and workmanship in % or flat figures so margins stay honest.</p>
       </div>
       <div class="feature-card">
-        <h3>Honest Discounts &amp; PDF</h3>
-        <p>Record client discounts clearly so your profit stays visible, then export a clean PDF invoice/sheet.</p>
+        <h3>Quotes, Deposits &amp; PDF</h3>
+        <p>Track status, record deposits, duplicate past sheets, and print clean PDF cost breakdowns.</p>
       </div>
     </section>
   </main>
 
-  <!-- AUTH VIEW (SIGN IN / SIGN UP) -->
+  <!-- AUTH VIEW -->
   <section id="authView" class="view hidden">
     <div class="auth-card">
       <img src="logo.png" alt="Craft Cost" class="auth-logo" />
@@ -109,10 +107,9 @@
     </div>
   </section>
 
-  <!-- DASHBOARD / PRODUCTION COST SHEET -->
+  <!-- DASHBOARD -->
   <section id="appView" class="view hidden">
     <div class="app-layout">
-      <!-- SIDEBAR: SAVED RECORDS -->
       <aside class="sidebar no-print">
         <div class="sidebar-header">
           <div>
@@ -121,17 +118,25 @@
           </div>
           <button class="btn btn-primary btn-sm" id="btnNewSheet">+ New</button>
         </div>
+
+        <input type="search" id="searchRecords" class="search-input" placeholder="Search project or client..." />
+
+        <div class="kpi-strip">
+          <div><span class="muted small">Sheets</span><strong id="kpiCount">0</strong></div>
+          <div><span class="muted small">Discounts</span><strong id="kpiDiscounts">₦0</strong></div>
+        </div>
+
         <div class="sidebar-title">Saved Production Sheets</div>
         <div id="recordsList" class="records-list">
           <div class="muted small">No saved sheets yet.</div>
         </div>
       </aside>
 
-      <!-- MAIN PRINTABLE SHEET -->
       <div class="sheet-wrapper">
         <div class="sheet-toolbar no-print">
           <span id="syncStatus" class="sync-badge">Ready</span>
           <div class="toolbar-actions">
+            <button class="btn btn-ghost" id="btnDuplicateSheet">Duplicate</button>
             <button class="btn btn-outline" id="btnSaveSheet">Save &amp; Sync</button>
             <button class="btn btn-primary" id="btnExportPdf">Export PDF</button>
           </div>
@@ -148,6 +153,7 @@
             </div>
             <div class="sheet-meta">
               <div class="meta-label">PRODUCTION COST SHEET</div>
+              <div id="sheetStatusBadge" class="status-pill">Quote</div>
               <div id="sheetDate" class="muted small"></div>
             </div>
           </div>
@@ -159,7 +165,18 @@
             <label>Customer / Client Name (optional)
               <input type="text" id="customerName" placeholder="e.g. Mrs. Adewale" />
             </label>
-            <label class="currency-field">Currency
+            <label>Status
+              <select id="statusSelect">
+                <option value="Draft">Draft</option>
+                <option value="Quote" selected>Quote</option>
+                <option value="Approved">Approved</option>
+                <option value="Paid">Paid</option>
+              </select>
+            </label>
+            <label>Batch Yield (Units Made)
+              <input type="number" id="batchYield" min="1" step="1" value="1" />
+            </label>
+            <label>Currency
               <select id="currencySelect">
                 <option value="₦">₦ (NGN)</option>
                 <option value="$">$ (USD)</option>
@@ -169,7 +186,6 @@
             </label>
           </div>
 
-          <!-- ITEMS TABLE -->
           <div class="table-wrap">
             <table class="cost-table">
               <thead>
@@ -189,18 +205,33 @@
             <button type="button" class="btn btn-outline btn-sm" id="btnAddRow">+ Add Item Row</button>
           </div>
 
-          <!-- TOTALS BOX -->
           <div class="totals-section">
             <div class="totals-notes">
-              <p class="muted small">
-                Prepared using <strong>Craft Cost</strong> — clear production costing, workmanship, and client pricing.
-              </p>
+              <label class="notes-label">Payment Terms / Notes for PDF
+                <textarea id="sheetNotes" rows="3" placeholder="e.g. 50% deposit required to start. Prices valid for 7 days."></textarea>
+              </label>
+              <div class="unit-cost-callout">
+                <span>Estimated Cost per Unit:</span>
+                <strong id="unitCostDisplay">₦0.00</strong>
+              </div>
             </div>
 
             <div class="totals-box">
               <div class="total-line">
                 <span>Materials Subtotal</span>
                 <strong id="subtotalDisplay">₦0.00</strong>
+              </div>
+
+              <div class="total-control">
+                <span>Overhead (Fuel/Pkg)</span>
+                <div class="inline-inputs no-print">
+                  <select id="overheadType">
+                    <option value="amount">Flat</option>
+                    <option value="percent">%</option>
+                  </select>
+                  <input type="number" id="overheadValue" min="0" step="0.01" value="0" />
+                </div>
+                <strong id="overheadDisplay">₦0.00</strong>
               </div>
 
               <div class="total-control">
@@ -230,6 +261,17 @@
               <div class="grand-total-line">
                 <span>Total Cost</span>
                 <strong id="grandTotalDisplay">₦0.00</strong>
+              </div>
+
+              <div class="total-control">
+                <span>Deposit / Paid</span>
+                <input type="number" id="amountPaid" class="paid-input no-print" min="0" step="0.01" value="0" />
+                <strong id="paidDisplay">₦0.00</strong>
+              </div>
+
+              <div class="total-line balance-line">
+                <span>Balance Due</span>
+                <strong id="balanceDisplay">₦0.00</strong>
               </div>
             </div>
           </div>

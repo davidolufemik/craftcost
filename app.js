@@ -1,9 +1,5 @@
-// =========================================================
-// CONFIGURATION
-// =========================================================
 const API_BASE = "https://craftcost-api.davidolufemik.workers.dev";
 
-// Leave these blank for now. Paste your real keys later to turn on EmailJS.
 const EMAILJS_CONFIG = {
   publicKey: "",
   serviceId: "",
@@ -14,9 +10,6 @@ if (EMAILJS_CONFIG.publicKey && window.emailjs) {
   emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey });
 }
 
-// =========================================================
-// STATE
-// =========================================================
 let currentUser = JSON.parse(localStorage.getItem("craftcost_user") || "null");
 let currentRecordId = null;
 let savedRecords = [];
@@ -31,9 +24,6 @@ const formatMoney = (num, currency = $("currencySelect").value) => {
   })}`;
 };
 
-// =========================================================
-// VIEW SWITCHING
-// =========================================================
 function showView(viewId) {
   ["landingView", "authView", "appView"].forEach((id) => {
     $(id).classList.toggle("hidden", id !== viewId);
@@ -53,7 +43,6 @@ function switchAuthTab(tab) {
   $("authMessage").textContent = "";
 }
 
-// Navigation buttons
 $("btnShowLogin").onclick = () => { showView("authView"); switchAuthTab("login"); };
 $("heroLogin").onclick = () => { showView("authView"); switchAuthTab("login"); };
 $("btnShowSignup").onclick = () => { showView("authView"); switchAuthTab("signup"); };
@@ -61,10 +50,7 @@ $("heroStart").onclick = () => { showView("authView"); switchAuthTab("signup"); 
 $("tabLogin").onclick = () => switchAuthTab("login");
 $("tabSignup").onclick = () => switchAuthTab("signup");
 $("btnBackToLanding").onclick = () => showView("landingView");
-$("navBrand").onclick = (e) => {
-  e.preventDefault();
-  showView(currentUser ? "appView" : "landingView");
-};
+$("navBrand").onclick = (e) => { e.preventDefault(); showView(currentUser ? "appView" : "landingView"); };
 
 $("btnLogout").onclick = () => {
   currentUser = null;
@@ -74,14 +60,10 @@ $("btnLogout").onclick = () => {
   showView("landingView");
 };
 
-// =========================================================
-// AUTH (SIGN UP / SIGN IN)
-// =========================================================
 $("signupForm").onsubmit = async (e) => {
   e.preventDefault();
   const msg = $("authMessage");
   msg.textContent = "Creating account...";
-
   const payload = {
     fullName: $("signupName").value.trim(),
     businessName: $("signupBusiness").value.trim(),
@@ -89,7 +71,6 @@ $("signupForm").onsubmit = async (e) => {
     email: $("signupEmail").value.trim(),
     password: $("signupPassword").value,
   };
-
   try {
     const res = await fetch(`${API_BASE}/api/signup`, {
       method: "POST",
@@ -99,7 +80,6 @@ $("signupForm").onsubmit = async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Sign up failed.");
 
-    // Send EmailJS alert if configured later
     if (EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId && EMAILJS_CONFIG.templateId && window.emailjs) {
       emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
         app_name: "Craft Cost",
@@ -123,7 +103,6 @@ $("loginForm").onsubmit = async (e) => {
   e.preventDefault();
   const msg = $("authMessage");
   msg.textContent = "Signing in...";
-
   try {
     const res = await fetch(`${API_BASE}/api/login`, {
       method: "POST",
@@ -144,9 +123,6 @@ $("loginForm").onsubmit = async (e) => {
   }
 };
 
-// =========================================================
-// COST SHEET TABLE & CALCULATIONS
-// =========================================================
 function addRow(item = { name: "", unitCost: "", qty: 1 }) {
   const tr = document.createElement("tr");
   tr.innerHTML = `
@@ -156,13 +132,8 @@ function addRow(item = { name: "", unitCost: "", qty: 1 }) {
     <td class="num line-total">0.00</td>
     <td class="no-print"><button type="button" class="row-del" title="Remove row">×</button></td>
   `;
-  tr.querySelector(".row-del").onclick = () => {
-    tr.remove();
-    calculateTotals();
-  };
-  tr.querySelectorAll("input").forEach((inp) => {
-    inp.oninput = calculateTotals;
-  });
+  tr.querySelector(".row-del").onclick = () => { tr.remove(); calculateTotals(); };
+  tr.querySelectorAll("input").forEach((inp) => { inp.oninput = calculateTotals; });
   $("itemsBody").appendChild(tr);
   calculateTotals();
 }
@@ -180,35 +151,50 @@ function calculateTotals() {
   let subtotal = 0;
 
   $("itemsBody").querySelectorAll("tr").forEach((tr) => {
-    const cost = parseFloat(tr.querySelector(".item-cost").value) || 0;
-    const qty = parseFloat(tr.querySelector(".item-qty").value) || 0;
-    const line = cost * qty;
+    const line = (parseFloat(tr.querySelector(".item-cost").value) || 0) * (parseFloat(tr.querySelector(".item-qty").value) || 0);
     subtotal += line;
     tr.querySelector(".line-total").textContent = formatMoney(line, currency);
   });
 
+  const oType = $("overheadType").value;
+  const oVal = parseFloat($("overheadValue").value) || 0;
+  const overheadAmount = oType === "percent" ? (subtotal * oVal) / 100 : oVal;
+
   const wType = $("workmanshipType").value;
   const wVal = parseFloat($("workmanshipValue").value) || 0;
-  const workmanshipAmount = wType === "percent" ? (subtotal * wVal) / 100 : wVal;
+  const workmanshipAmount = wType === "percent" ? ((subtotal + overheadAmount) * wVal) / 100 : wVal;
 
-  const beforeDiscount = subtotal + workmanshipAmount;
+  const beforeDiscount = subtotal + overheadAmount + workmanshipAmount;
 
   const dType = $("discountType").value;
   const dVal = parseFloat($("discountValue").value) || 0;
   const discountAmount = dType === "percent" ? (beforeDiscount * dVal) / 100 : dVal;
 
   const grandTotal = Math.max(0, beforeDiscount - discountAmount);
+  const amountPaid = Math.max(0, parseFloat($("amountPaid").value) || 0);
+  const balanceDue = Math.max(0, grandTotal - amountPaid);
+  const batchYield = Math.max(1, parseFloat($("batchYield").value) || 1);
+  const costPerUnit = grandTotal / batchYield;
 
+  $("sheetStatusBadge").textContent = $("statusSelect").value;
   $("subtotalDisplay").textContent = formatMoney(subtotal, currency);
+  $("overheadDisplay").textContent = formatMoney(overheadAmount, currency);
   $("workmanshipDisplay").textContent = formatMoney(workmanshipAmount, currency);
   $("discountDisplay").textContent = `-${formatMoney(discountAmount, currency)}`;
   $("grandTotalDisplay").textContent = formatMoney(grandTotal, currency);
+  $("paidDisplay").textContent = formatMoney(amountPaid, currency);
+  $("balanceDisplay").textContent = formatMoney(balanceDue, currency);
+  $("unitCostDisplay").textContent = formatMoney(costPerUnit, currency);
 
-  return { subtotal, workmanshipAmount, discountAmount, grandTotal };
+  return { subtotal, overheadAmount, workmanshipAmount, discountAmount, grandTotal, amountPaid };
 }
 
 $("btnAddRow").onclick = () => addRow();
-["currencySelect", "workmanshipType", "workmanshipValue", "discountType", "discountValue"].forEach((id) => {
+[
+  "statusSelect", "batchYield", "currencySelect",
+  "overheadType", "overheadValue", "workmanshipType", "workmanshipValue",
+  "discountType", "discountValue", "amountPaid",
+].forEach((id) => {
   $(id).oninput = calculateTotals;
   $(id).onchange = calculateTotals;
 });
@@ -217,10 +203,16 @@ function resetSheet() {
   currentRecordId = null;
   $("projectTitle").value = "";
   $("customerName").value = "";
+  $("statusSelect").value = "Quote";
+  $("batchYield").value = "1";
+  $("overheadType").value = "amount";
+  $("overheadValue").value = "0";
   $("workmanshipType").value = "percent";
   $("workmanshipValue").value = "0";
   $("discountType").value = "amount";
   $("discountValue").value = "0";
+  $("amountPaid").value = "0";
+  $("sheetNotes").value = "";
   $("sheetDate").textContent = new Date().toLocaleDateString();
   $("itemsBody").innerHTML = "";
   addRow();
@@ -230,10 +222,15 @@ function resetSheet() {
 }
 
 $("btnNewSheet").onclick = resetSheet;
+$("btnDuplicateSheet").onclick = () => {
+  currentRecordId = null;
+  $("projectTitle").value = `${$("projectTitle").value || "Untitled"} (Copy)`;
+  $("statusSelect").value = "Draft";
+  calculateTotals();
+  renderRecordsList();
+  $("syncStatus").textContent = "Duplicated — click Save & Sync";
+};
 
-// =========================================================
-// CLOUDFLARE SYNC
-// =========================================================
 async function loadRecords() {
   if (!currentUser) return;
   $("syncStatus").textContent = "Syncing...";
@@ -241,6 +238,7 @@ async function loadRecords() {
     const res = await fetch(`${API_BASE}/api/records?userId=${encodeURIComponent(currentUser.id)}`);
     const data = await res.json();
     savedRecords = data.records || [];
+    updateKpis();
     renderRecordsList();
     $("syncStatus").textContent = "Synced";
   } catch {
@@ -248,14 +246,24 @@ async function loadRecords() {
   }
 }
 
+function updateKpis() {
+  $("kpiCount").textContent = String(savedRecords.length);
+  const totalDisc = savedRecords.reduce((acc, r) => acc + (Number(r.discountAmount) || 0), 0);
+  $("kpiDiscounts").textContent = formatMoney(totalDisc, $("currencySelect").value || "₦");
+}
+
 function renderRecordsList() {
+  const query = ($("searchRecords").value || "").trim().toLowerCase();
   const list = $("recordsList");
-  if (!savedRecords.length) {
-    list.innerHTML = `<div class="muted small">No saved sheets yet.</div>`;
+  const filtered = savedRecords.filter((r) =>
+    (r.title || "").toLowerCase().includes(query) || (r.customerName || "").toLowerCase().includes(query)
+  );
+  if (!filtered.length) {
+    list.innerHTML = `<div class="muted small">No matching sheets.</div>`;
     return;
   }
   list.innerHTML = "";
-  savedRecords.forEach((rec) => {
+  filtered.forEach((rec) => {
     const div = document.createElement("div");
     div.className = `record-item ${rec.id === currentRecordId ? "active" : ""}`;
     div.innerHTML = `
@@ -263,16 +271,14 @@ function renderRecordsList() {
         <strong>${rec.title || "Untitled"}</strong>
         <button class="record-del" title="Delete">×</button>
       </div>
-      <div class="muted small">${formatMoney(rec.grandTotal, rec.currency || "₦")}</div>
+      <div class="record-meta">
+        <span class="muted small">${formatMoney(rec.grandTotal, rec.currency || "₦")}</span>
+        <span class="tag">${rec.status || "Quote"}</span>
+      </div>
     `;
-    div.onclick = (e) => {
-      if (e.target.classList.contains("record-del")) return;
-      loadRecordIntoSheet(rec);
-    };
+    div.onclick = (e) => { if (!e.target.classList.contains("record-del")) loadRecordIntoSheet(rec); };
     div.querySelector(".record-del").onclick = async () => {
-      await fetch(`${API_BASE}/api/records/${rec.id}?userId=${encodeURIComponent(currentUser.id)}`, {
-        method: "DELETE",
-      });
+      await fetch(`${API_BASE}/api/records/${rec.id}?userId=${encodeURIComponent(currentUser.id)}`, { method: "DELETE" });
       if (currentRecordId === rec.id) resetSheet();
       loadRecords();
     };
@@ -280,15 +286,23 @@ function renderRecordsList() {
   });
 }
 
+$("searchRecords").oninput = renderRecordsList;
+
 function loadRecordIntoSheet(rec) {
   currentRecordId = rec.id;
   $("projectTitle").value = rec.title || "";
   $("customerName").value = rec.customerName || "";
+  $("statusSelect").value = rec.status || "Quote";
+  $("batchYield").value = rec.batchYield || 1;
   $("currencySelect").value = rec.currency || "₦";
+  $("overheadType").value = rec.overheadType || "amount";
+  $("overheadValue").value = rec.overheadValue ?? 0;
   $("workmanshipType").value = rec.workmanshipType || "percent";
   $("workmanshipValue").value = rec.workmanshipValue ?? 0;
   $("discountType").value = rec.discountType || "amount";
   $("discountValue").value = rec.discountValue ?? 0;
+  $("amountPaid").value = rec.amountPaid ?? 0;
+  $("sheetNotes").value = rec.notes || "";
   $("sheetDate").textContent = rec.updatedAt ? new Date(rec.updatedAt).toLocaleDateString() : "";
   $("itemsBody").innerHTML = "";
   (rec.items && rec.items.length ? rec.items : [{ name: "", unitCost: "", qty: 1 }]).forEach((i) => addRow(i));
@@ -306,9 +320,14 @@ $("btnSaveSheet").onclick = async () => {
     userId: currentUser.id,
     title: $("projectTitle").value.trim() || "Untitled Production",
     customerName: $("customerName").value.trim(),
+    status: $("statusSelect").value,
+    batchYield: parseFloat($("batchYield").value) || 1,
     currency: $("currencySelect").value,
     items: getItemsFromTable(),
     subtotal: totals.subtotal,
+    overheadType: $("overheadType").value,
+    overheadValue: parseFloat($("overheadValue").value) || 0,
+    overheadAmount: totals.overheadAmount,
     workmanshipType: $("workmanshipType").value,
     workmanshipValue: parseFloat($("workmanshipValue").value) || 0,
     workmanshipAmount: totals.workmanshipAmount,
@@ -316,6 +335,8 @@ $("btnSaveSheet").onclick = async () => {
     discountValue: parseFloat($("discountValue").value) || 0,
     discountAmount: totals.discountAmount,
     grandTotal: totals.grandTotal,
+    amountPaid: totals.amountPaid,
+    notes: $("sheetNotes").value.trim(),
   };
 
   try {
@@ -334,14 +355,8 @@ $("btnSaveSheet").onclick = async () => {
   }
 };
 
-// PDF Export (uses browser's built-in Save as PDF with clean print layout)
-$("btnExportPdf").onclick = () => {
-  window.print();
-};
+$("btnExportPdf").onclick = () => window.print();
 
-// =========================================================
-// INIT
-// =========================================================
 function enterApp() {
   $("sidebarUserName").textContent = currentUser.businessName || currentUser.fullName || currentUser.email;
   $("sheetBusinessDisplay").textContent = currentUser.businessName || "Craft Cost Sheet";

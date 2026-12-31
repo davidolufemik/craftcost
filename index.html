@@ -98,7 +98,22 @@
         <label>Password
           <input type="password" id="signupPassword" minlength="6" required placeholder="At least 6 characters" />
         </label>
-        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        <button type="submit" class="btn btn-primary btn-block">Request Approval Code</button>
+      </form>
+
+      <!-- STEP 2: VERIFY ADMIN APPROVAL CODE -->
+      <form id="verifyForm" class="auth-form hidden">
+        <p class="muted small">
+          A 6-digit approval code was sent to the admin for review. Enter the code once approved.
+        </p>
+        <label>Email Address
+          <input type="email" id="verifyEmail" required placeholder="you@example.com" />
+        </label>
+        <label>6-Digit Verification Code
+          <input type="text" id="verifyCode" inputmode="numeric" maxlength="6" required placeholder="e.g. 482910" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Verify &amp; Activate Account</button>
+        <button type="button" class="btn btn-ghost btn-block" id="btnBackToLoginFromVerify">Back to Sign In</button>
       </form>
 
       <p id="authMessage" class="auth-message"></p>

@@ -1,7 +1,7 @@
 const API_BASE = "https://craftcost-api.davidolufemik.workers.dev";
 
 const EMAILJS_CONFIG = {
-publicKey: "SuO--k8QzvcLgu_Yj",
+  publicKey: "SuO--k8QzvcLgu_Yj",
   serviceId: "service_35ax3qr",
   templateId: "template_vvq20gr",
 };
@@ -13,6 +13,7 @@ if (EMAILJS_CONFIG.publicKey && window.emailjs) {
 let currentUser = JSON.parse(localStorage.getItem("craftcost_user") || "null");
 let currentRecordId = null;
 let savedRecords = [];
+let pendingOrgLogo = "";
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,7 +32,34 @@ function showView(viewId) {
   const loggedIn = !!currentUser;
   $("btnShowLogin").classList.toggle("hidden", loggedIn);
   $("btnShowSignup").classList.toggle("hidden", loggedIn);
-  $("btnLogout").classList.toggle("hidden", !loggedIn);
+}
+
+function setActiveTab(tabName) {
+  ["sheet", "reports", "settings"].forEach((tab) => {
+    $(`tab${tab[0].toUpperCase()}${tab.slice(1)}`).classList.toggle("hidden", tab !== tabName);
+  });
+  document.querySelectorAll(".rail-btn[data-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tabName);
+  });
+  if (tabName === "reports") renderReportsList();
+  if (tabName === "settings") fillSettingsForm();
+}
+
+function renderBranding() {
+  if (!currentUser) return;
+  const bizName = currentUser.businessName || "Craft Cost Sheet";
+  $("sheetBusinessDisplay").textContent = bizName;
+  $("reportsUserName").textContent = bizName;
+  $("sheetContactDisplay").textContent = [currentUser.email, currentUser.phone].filter(Boolean).join(" • ") || "Powered by Craft Cost";
+
+  const orgImg = $("orgLogoDisplay");
+  if (currentUser.logoUrl) {
+    orgImg.src = currentUser.logoUrl;
+    orgImg.classList.remove("hidden");
+  } else {
+    orgImg.removeAttribute("src");
+    orgImg.classList.add("hidden");
+  }
 }
 
 function switchAuthTab(tab) {
@@ -50,15 +78,30 @@ $("heroStart").onclick = () => { showView("authView"); switchAuthTab("signup"); 
 $("tabLogin").onclick = () => switchAuthTab("login");
 $("tabSignup").onclick = () => switchAuthTab("signup");
 $("btnBackToLanding").onclick = () => showView("landingView");
-$("navBrand").onclick = (e) => { e.preventDefault(); showView(currentUser ? "appView" : "landingView"); };
+$("navBrand").onclick = (e) => {
+  e.preventDefault();
+  if (currentUser) {
+    showView("appView");
+    setActiveTab("sheet");
+  } else {
+    showView("landingView");
+  }
+};
 
-$("btnLogout").onclick = () => {
+$("navDashboard").onclick = () => showView("landingView");
+$("navSheet").onclick = () => { showView("appView"); setActiveTab("sheet"); };
+$("navReports").onclick = () => { showView("appView"); setActiveTab("reports"); };
+$("navSettings").onclick = () => { showView("appView"); setActiveTab("settings"); };
+
+function logout() {
   currentUser = null;
   currentRecordId = null;
   savedRecords = [];
+  pendingOrgLogo = "";
   localStorage.removeItem("craftcost_user");
   showView("landingView");
-};
+}
+$("navLogout").onclick = logout;
 
 $("signupForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -218,16 +261,19 @@ function resetSheet() {
   addRow();
   addRow();
   $("syncStatus").textContent = "New unsaved sheet";
-  renderRecordsList();
 }
 
 $("btnNewSheet").onclick = resetSheet;
+$("btnNewFromReports").onclick = () => {
+  resetSheet();
+  setActiveTab("sheet");
+};
+
 $("btnDuplicateSheet").onclick = () => {
   currentRecordId = null;
   $("projectTitle").value = `${$("projectTitle").value || "Untitled"} (Copy)`;
   $("statusSelect").value = "Draft";
   calculateTotals();
-  renderRecordsList();
   $("syncStatus").textContent = "Duplicated — click Save & Sync";
 };
 
@@ -239,7 +285,7 @@ async function loadRecords() {
     const data = await res.json();
     savedRecords = data.records || [];
     updateKpis();
-    renderRecordsList();
+    renderReportsList();
     $("syncStatus").textContent = "Synced";
   } catch {
     $("syncStatus").textContent = "Offline / sync error";
@@ -247,46 +293,72 @@ async function loadRecords() {
 }
 
 function updateKpis() {
+  const currency = $("currencySelect").value || "₦";
   $("kpiCount").textContent = String(savedRecords.length);
+
   const totalDisc = savedRecords.reduce((acc, r) => acc + (Number(r.discountAmount) || 0), 0);
-  $("kpiDiscounts").textContent = formatMoney(totalDisc, $("currencySelect").value || "₦");
+  const totalVal = savedRecords.reduce((acc, r) => acc + (Number(r.grandTotal) || 0), 0);
+  const totalBal = savedRecords.reduce(
+    (acc, r) => acc + Math.max(0, (Number(r.grandTotal) || 0) - (Number(r.amountPaid) || 0)),
+    0
+  );
+
+  $("kpiDiscounts").textContent = formatMoney(totalDisc, currency);
+  $("kpiTotalValue").textContent = formatMoney(totalVal, currency);
+  $("kpiBalanceDue").textContent = formatMoney(totalBal, currency);
 }
 
-function renderRecordsList() {
+function renderReportsList() {
   const query = ($("searchRecords").value || "").trim().toLowerCase();
+  const status = $("statusFilter").value;
   const list = $("recordsList");
-  const filtered = savedRecords.filter((r) =>
-    (r.title || "").toLowerCase().includes(query) || (r.customerName || "").toLowerCase().includes(query)
-  );
+
+  const filtered = savedRecords.filter((r) => {
+    const matchStatus = status === "ALL" || (r.status || "Quote") === status;
+    const matchText =
+      (r.title || "").toLowerCase().includes(query) ||
+      (r.customerName || "").toLowerCase().includes(query);
+    return matchStatus && matchText;
+  });
+
   if (!filtered.length) {
-    list.innerHTML = `<div class="muted small">No matching sheets.</div>`;
+    list.innerHTML = `<div class="muted small">No matching quotations or invoices.</div>`;
     return;
   }
+
   list.innerHTML = "";
   filtered.forEach((rec) => {
-    const div = document.createElement("div");
-    div.className = `record-item ${rec.id === currentRecordId ? "active" : ""}`;
-    div.innerHTML = `
-      <div class="record-item-top">
-        <strong>${rec.title || "Untitled"}</strong>
-        <button class="record-del" title="Delete">×</button>
+    const card = document.createElement("div");
+    card.className = "report-card";
+    card.innerHTML = `
+      <div>
+        <div class="report-title-row">
+          <strong>${rec.title || "Untitled Production"}</strong>
+          <span class="tag">${rec.status || "Quote"}</span>
+        </div>
+        <div class="muted small">${rec.customerName || "No client"} • Updated ${rec.updatedAt ? new Date(rec.updatedAt).toLocaleDateString() : "—"}</div>
       </div>
-      <div class="record-meta">
-        <span class="muted small">${formatMoney(rec.grandTotal, rec.currency || "₦")}</span>
-        <span class="tag">${rec.status || "Quote"}</span>
+      <div class="report-actions">
+        <strong>${formatMoney(rec.grandTotal, rec.currency || "₦")}</strong>
+        <button type="button" class="btn btn-outline btn-sm btn-open">Open</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-del">Delete</button>
       </div>
     `;
-    div.onclick = (e) => { if (!e.target.classList.contains("record-del")) loadRecordIntoSheet(rec); };
-    div.querySelector(".record-del").onclick = async () => {
+    card.querySelector(".btn-open").onclick = () => {
+      loadRecordIntoSheet(rec);
+      setActiveTab("sheet");
+    };
+    card.querySelector(".btn-del").onclick = async () => {
       await fetch(`${API_BASE}/api/records/${rec.id}?userId=${encodeURIComponent(currentUser.id)}`, { method: "DELETE" });
       if (currentRecordId === rec.id) resetSheet();
-      loadRecords();
+      await loadRecords();
     };
-    list.appendChild(div);
+    list.appendChild(card);
   });
 }
 
-$("searchRecords").oninput = renderRecordsList;
+$("searchRecords").oninput = renderReportsList;
+$("statusFilter").onchange = renderReportsList;
 
 function loadRecordIntoSheet(rec) {
   currentRecordId = rec.id;
@@ -307,7 +379,6 @@ function loadRecordIntoSheet(rec) {
   $("itemsBody").innerHTML = "";
   (rec.items && rec.items.length ? rec.items : [{ name: "", unitCost: "", qty: 1 }]).forEach((i) => addRow(i));
   calculateTotals();
-  renderRecordsList();
   $("syncStatus").textContent = "Loaded from cloud";
 }
 
@@ -355,13 +426,97 @@ $("btnSaveSheet").onclick = async () => {
   }
 };
 
+function fillSettingsForm() {
+  if (!currentUser) return;
+  pendingOrgLogo = currentUser.logoUrl || "";
+  $("settingsBusinessName").value = currentUser.businessName || "";
+  $("settingsFullName").value = currentUser.fullName || "";
+  $("settingsPhone").value = currentUser.phone || "";
+  $("settingsStatus").textContent = "";
+
+  const preview = $("settingsLogoPreview");
+  if (pendingOrgLogo) {
+    preview.src = pendingOrgLogo;
+    preview.classList.remove("hidden");
+  } else {
+    preview.removeAttribute("src");
+    preview.classList.add("hidden");
+  }
+}
+
+function compressLogo(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 220;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/png", 0.85));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+$("settingsLogoInput").onchange = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  pendingOrgLogo = await compressLogo(file);
+  const preview = $("settingsLogoPreview");
+  preview.src = pendingOrgLogo;
+  preview.classList.remove("hidden");
+};
+
+$("btnRemoveLogo").onclick = () => {
+  pendingOrgLogo = "";
+  $("settingsLogoInput").value = "";
+  const preview = $("settingsLogoPreview");
+  preview.removeAttribute("src");
+  preview.classList.add("hidden");
+};
+
+$("settingsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+  $("settingsStatus").textContent = "Saving...";
+  try {
+    const res = await fetch(`${API_BASE}/api/profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: currentUser.id,
+        businessName: $("settingsBusinessName").value.trim(),
+        fullName: $("settingsFullName").value.trim(),
+        phone: $("settingsPhone").value.trim(),
+        logoUrl: pendingOrgLogo,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not update settings.");
+    currentUser = { ...currentUser, ...data.user };
+    localStorage.setItem("craftcost_user", JSON.stringify(currentUser));
+    renderBranding();
+    $("settingsStatus").textContent = "Saved ✓";
+  } catch (err) {
+    $("settingsStatus").textContent = err.message;
+  }
+};
+
 $("btnExportPdf").onclick = () => window.print();
 
 function enterApp() {
-  $("sidebarUserName").textContent = currentUser.businessName || currentUser.fullName || currentUser.email;
-  $("sheetBusinessDisplay").textContent = currentUser.businessName || "Craft Cost Sheet";
-  $("sheetContactDisplay").textContent = [currentUser.email, currentUser.phone].filter(Boolean).join(" • ");
+  renderBranding();
   showView("appView");
+  setActiveTab("sheet");
   resetSheet();
   loadRecords();
 }

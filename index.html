@@ -17,7 +17,6 @@
       <nav class="nav-actions">
         <button class="btn btn-ghost" id="btnShowLogin">Sign In</button>
         <button class="btn btn-primary" id="btnShowSignup">Get Started</button>
-        <button class="btn btn-ghost hidden" id="btnLogout">Sign Out</button>
       </nav>
     </div>
   </header>
@@ -107,176 +106,262 @@
     </div>
   </section>
 
-  <!-- DASHBOARD -->
+  <!-- APP WORKSPACE -->
   <section id="appView" class="view hidden">
-    <div class="app-layout">
-      <aside class="sidebar no-print">
-        <div class="sidebar-header">
-          <div>
-            <div class="muted small">Signed in as</div>
-            <strong id="sidebarUserName">Business</strong>
-          </div>
-          <button class="btn btn-primary btn-sm" id="btnNewSheet">+ New</button>
-        </div>
-
-        <input type="search" id="searchRecords" class="search-input" placeholder="Search project or client..." />
-
-        <div class="kpi-strip">
-          <div><span class="muted small">Sheets</span><strong id="kpiCount">0</strong></div>
-          <div><span class="muted small">Discounts</span><strong id="kpiDiscounts">₦0</strong></div>
-        </div>
-
-        <div class="sidebar-title">Saved Production Sheets</div>
-        <div id="recordsList" class="records-list">
-          <div class="muted small">No saved sheets yet.</div>
-        </div>
+    <div class="app-shell">
+      <aside class="rail no-print" aria-label="Workspace Navigation">
+        <button type="button" class="rail-btn" id="navDashboard">
+          <span class="rail-icon">⌂</span>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="rail-btn active" id="navSheet" data-tab="sheet">
+          <span class="rail-icon">▤</span>
+          <span>Production Cost Sheet</span>
+        </button>
+        <button type="button" class="rail-btn" id="navReports" data-tab="reports">
+          <span class="rail-icon">◫</span>
+          <span>Reports</span>
+        </button>
+        <button type="button" class="rail-btn" id="navSettings" data-tab="settings">
+          <span class="rail-icon">⚙</span>
+          <span>Settings</span>
+        </button>
+        <button type="button" class="rail-btn rail-logout" id="navLogout">
+          <span class="rail-icon">↪</span>
+          <span>Logout</span>
+        </button>
       </aside>
 
-      <div class="sheet-wrapper">
-        <div class="sheet-toolbar no-print">
-          <span id="syncStatus" class="sync-badge">Ready</span>
-          <div class="toolbar-actions">
-            <button class="btn btn-ghost" id="btnDuplicateSheet">Duplicate</button>
-            <button class="btn btn-outline" id="btnSaveSheet">Save &amp; Sync</button>
-            <button class="btn btn-primary" id="btnExportPdf">Export PDF</button>
+      <main class="workspace">
+        <!-- TAB 1: PRODUCTION COST SHEET -->
+        <div id="tabSheet" class="tab-panel">
+          <div class="sheet-toolbar no-print">
+            <span id="syncStatus" class="sync-badge">Ready</span>
+            <div class="toolbar-actions">
+              <button class="btn btn-outline btn-sm" id="btnNewSheet">New Sheet</button>
+              <button class="btn btn-ghost" id="btnDuplicateSheet">Duplicate</button>
+              <button class="btn btn-outline" id="btnSaveSheet">Save &amp; Sync</button>
+              <button class="btn btn-primary" id="btnExportPdf">Export PDF</button>
+            </div>
           </div>
-        </div>
 
-        <div class="cost-sheet" id="printableSheet">
-          <div class="sheet-header">
-            <div class="sheet-brand">
-              <img src="logo.png" alt="Craft Cost" class="sheet-logo" />
-              <div>
-                <h2 id="sheetBusinessDisplay">Your Business Name</h2>
-                <div class="muted small" id="sheetContactDisplay">Powered by Craft Cost</div>
+          <div class="cost-sheet" id="printableSheet">
+            <div class="sheet-header">
+              <div class="sheet-brand">
+                <img src="logo.png" alt="Craft Cost" class="sheet-logo" />
+                <img id="orgLogoDisplay" src="" alt="Organization logo" class="sheet-logo org-logo hidden" />
+                <div>
+                  <h2 id="sheetBusinessDisplay">Your Business Name</h2>
+                  <div class="muted small" id="sheetContactDisplay">Powered by Craft Cost</div>
+                </div>
+              </div>
+              <div class="sheet-meta">
+                <div class="meta-label">PRODUCTION COST SHEET</div>
+                <div id="sheetStatusBadge" class="status-pill">Quote</div>
+                <div id="sheetDate" class="muted small"></div>
               </div>
             </div>
-            <div class="sheet-meta">
-              <div class="meta-label">PRODUCTION COST SHEET</div>
-              <div id="sheetStatusBadge" class="status-pill">Quote</div>
-              <div id="sheetDate" class="muted small"></div>
-            </div>
-          </div>
 
-          <div class="sheet-fields">
-            <label>Project / Item Being Produced
-              <input type="text" id="projectTitle" placeholder="e.g. 2-Tier Chocolate Cake / 3-Piece Suit" />
-            </label>
-            <label>Customer / Client Name (optional)
-              <input type="text" id="customerName" placeholder="e.g. Mrs. Adewale" />
-            </label>
-            <label>Status
-              <select id="statusSelect">
-                <option value="Draft">Draft</option>
-                <option value="Quote" selected>Quote</option>
-                <option value="Approved">Approved</option>
-                <option value="Paid">Paid</option>
-              </select>
-            </label>
-            <label>Batch Yield (Units Made)
-              <input type="number" id="batchYield" min="1" step="1" value="1" />
-            </label>
-            <label>Currency
-              <select id="currencySelect">
-                <option value="₦">₦ (NGN)</option>
-                <option value="$">$ (USD)</option>
-                <option value="£">£ (GBP)</option>
-                <option value="€">€ (EUR)</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="table-wrap">
-            <table class="cost-table">
-              <thead>
-                <tr>
-                  <th style="width: 44%">Item / Material</th>
-                  <th style="width: 20%" class="num">Unit Cost</th>
-                  <th style="width: 14%" class="num">Qty</th>
-                  <th style="width: 18%" class="num">Line Total</th>
-                  <th style="width: 4%" class="no-print"></th>
-                </tr>
-              </thead>
-              <tbody id="itemsBody"></tbody>
-            </table>
-          </div>
-
-          <div class="no-print add-row-wrap">
-            <button type="button" class="btn btn-outline btn-sm" id="btnAddRow">+ Add Item Row</button>
-          </div>
-
-          <div class="totals-section">
-            <div class="totals-notes">
-              <label class="notes-label">Payment Terms / Notes for PDF
-                <textarea id="sheetNotes" rows="3" placeholder="e.g. 50% deposit required to start. Prices valid for 7 days."></textarea>
+            <div class="sheet-fields">
+              <label>Project / Item Being Produced
+                <input type="text" id="projectTitle" placeholder="e.g. 2-Tier Chocolate Cake / 3-Piece Suit" />
               </label>
-              <div class="unit-cost-callout">
-                <span>Estimated Cost per Unit:</span>
-                <strong id="unitCostDisplay">₦0.00</strong>
-              </div>
+              <label>Customer / Client Name (optional)
+                <input type="text" id="customerName" placeholder="e.g. Mrs. Adewale" />
+              </label>
+              <label>Status
+                <select id="statusSelect">
+                  <option value="Draft">Draft</option>
+                  <option value="Quote" selected>Quote</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Paid">Paid</option>
+                </select>
+              </label>
+              <label>Batch Yield (Units Made)
+                <input type="number" id="batchYield" min="1" step="1" value="1" />
+              </label>
+              <label>Currency
+                <select id="currencySelect">
+                  <option value="₦">₦ (NGN)</option>
+                  <option value="$">$ (USD)</option>
+                  <option value="£">£ (GBP)</option>
+                  <option value="€">€ (EUR)</option>
+                </select>
+              </label>
             </div>
 
-            <div class="totals-box">
-              <div class="total-line">
-                <span>Materials Subtotal</span>
-                <strong id="subtotalDisplay">₦0.00</strong>
-              </div>
+            <div class="table-wrap">
+              <table class="cost-table">
+                <thead>
+                  <tr>
+                    <th style="width: 44%">Item / Material</th>
+                    <th style="width: 20%" class="num">Unit Cost</th>
+                    <th style="width: 14%" class="num">Qty</th>
+                    <th style="width: 18%" class="num">Line Total</th>
+                    <th style="width: 4%" class="no-print"></th>
+                  </tr>
+                </thead>
+                <tbody id="itemsBody"></tbody>
+              </table>
+            </div>
 
-              <div class="total-control">
-                <span>Overhead (Fuel/Pkg)</span>
-                <div class="inline-inputs no-print">
-                  <select id="overheadType">
-                    <option value="amount">Flat</option>
-                    <option value="percent">%</option>
-                  </select>
-                  <input type="number" id="overheadValue" min="0" step="0.01" value="0" />
+            <div class="no-print add-row-wrap">
+              <button type="button" class="btn btn-outline btn-sm" id="btnAddRow">+ Add Item Row</button>
+            </div>
+
+            <div class="totals-section">
+              <div class="totals-notes">
+                <label class="notes-label">Payment Terms / Notes for PDF
+                  <textarea id="sheetNotes" rows="3" placeholder="e.g. 50% deposit required to start. Prices valid for 7 days."></textarea>
+                </label>
+                <div class="unit-cost-callout">
+                  <span>Estimated Cost per Unit:</span>
+                  <strong id="unitCostDisplay">₦0.00</strong>
                 </div>
-                <strong id="overheadDisplay">₦0.00</strong>
               </div>
 
-              <div class="total-control">
-                <span>Workmanship</span>
-                <div class="inline-inputs no-print">
-                  <select id="workmanshipType">
-                    <option value="percent">%</option>
-                    <option value="amount">Flat</option>
-                  </select>
-                  <input type="number" id="workmanshipValue" min="0" step="0.01" value="0" />
+              <div class="totals-box">
+                <div class="total-line">
+                  <span>Materials Subtotal</span>
+                  <strong id="subtotalDisplay">₦0.00</strong>
                 </div>
-                <strong id="workmanshipDisplay">₦0.00</strong>
-              </div>
 
-              <div class="total-control discount-line">
-                <span>Discount</span>
-                <div class="inline-inputs no-print">
-                  <select id="discountType">
-                    <option value="amount">Flat</option>
-                    <option value="percent">%</option>
-                  </select>
-                  <input type="number" id="discountValue" min="0" step="0.01" value="0" />
+                <div class="total-control">
+                  <span>Overhead (Fuel/Pkg)</span>
+                  <div class="inline-inputs no-print">
+                    <select id="overheadType">
+                      <option value="amount">Flat</option>
+                      <option value="percent">%</option>
+                    </select>
+                    <input type="number" id="overheadValue" min="0" step="0.01" value="0" />
+                  </div>
+                  <strong id="overheadDisplay">₦0.00</strong>
                 </div>
-                <strong id="discountDisplay">-₦0.00</strong>
-              </div>
 
-              <div class="grand-total-line">
-                <span>Total Cost</span>
-                <strong id="grandTotalDisplay">₦0.00</strong>
-              </div>
+                <div class="total-control">
+                  <span>Workmanship</span>
+                  <div class="inline-inputs no-print">
+                    <select id="workmanshipType">
+                      <option value="percent">%</option>
+                      <option value="amount">Flat</option>
+                    </select>
+                    <input type="number" id="workmanshipValue" min="0" step="0.01" value="0" />
+                  </div>
+                  <strong id="workmanshipDisplay">₦0.00</strong>
+                </div>
 
-              <div class="total-control">
-                <span>Deposit / Paid</span>
-                <input type="number" id="amountPaid" class="paid-input no-print" min="0" step="0.01" value="0" />
-                <strong id="paidDisplay">₦0.00</strong>
-              </div>
+                <div class="total-control discount-line">
+                  <span>Discount</span>
+                  <div class="inline-inputs no-print">
+                    <select id="discountType">
+                      <option value="amount">Flat</option>
+                      <option value="percent">%</option>
+                    </select>
+                    <input type="number" id="discountValue" min="0" step="0.01" value="0" />
+                  </div>
+                  <strong id="discountDisplay">-₦0.00</strong>
+                </div>
 
-              <div class="total-line balance-line">
-                <span>Balance Due</span>
-                <strong id="balanceDisplay">₦0.00</strong>
+                <div class="grand-total-line">
+                  <span>Total Cost</span>
+                  <strong id="grandTotalDisplay">₦0.00</strong>
+                </div>
+
+                <div class="total-control">
+                  <span>Deposit / Paid</span>
+                  <input type="number" id="amountPaid" class="paid-input no-print" min="0" step="0.01" value="0" />
+                  <strong id="paidDisplay">₦0.00</strong>
+                </div>
+
+                <div class="total-line balance-line">
+                  <span>Balance Due</span>
+                  <strong id="balanceDisplay">₦0.00</strong>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+
+        <!-- TAB 2: REPORTS (SAVED QUOTATIONS & INVOICES) -->
+        <div id="tabReports" class="tab-panel hidden">
+          <div class="panel-top">
+            <div>
+              <h2>Reports &amp; Saved Records</h2>
+              <p class="muted small">All saved quotations and invoices for <strong id="reportsUserName">your business</strong>.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btnNewFromReports">+ New Sheet</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="muted small">Saved Sheets</span>
+              <strong id="kpiCount">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="muted small">Total Discounts</span>
+              <strong id="kpiDiscounts">₦0.00</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="muted small">Total Quoted / Billed</span>
+              <strong id="kpiTotalValue">₦0.00</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="muted small">Balance Due</span>
+              <strong id="kpiBalanceDue">₦0.00</strong>
+            </div>
+          </div>
+
+          <div class="reports-toolbar">
+            <input type="search" id="searchRecords" class="search-input" placeholder="Search project or client..." />
+            <select id="statusFilter" class="filter-select">
+              <option value="ALL">All Statuses</option>
+              <option value="Draft">Draft</option>
+              <option value="Quote">Quote</option>
+              <option value="Approved">Approved</option>
+              <option value="Paid">Paid</option>
+            </select>
+          </div>
+
+          <div id="recordsList" class="reports-list">
+            <div class="muted small">No saved sheets yet.</div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SETTINGS (ORGANIZATION PROFILE & LOGO) -->
+        <div id="tabSettings" class="tab-panel hidden">
+          <div class="panel-top">
+            <div>
+              <h2>Organization Settings</h2>
+              <p class="muted small">Your organization logo displays right beside CraftCost and your registered business name on cost sheets and PDFs.</p>
+            </div>
+          </div>
+
+          <form id="settingsForm" class="settings-card">
+            <label>Business / Organization Name
+              <input type="text" id="settingsBusinessName" required placeholder="e.g. SweetCrust Bakery" />
+            </label>
+            <label>Full Name
+              <input type="text" id="settingsFullName" placeholder="Your full name" />
+            </label>
+            <label>Phone Number
+              <input type="tel" id="settingsPhone" placeholder="e.g. 0803 000 0000" />
+            </label>
+            <label>Organization Logo (PNG / JPG)
+              <input type="file" id="settingsLogoInput" accept="image/*" />
+            </label>
+
+            <div class="logo-preview-row">
+              <img id="settingsLogoPreview" src="" alt="Organization logo preview" class="settings-logo-preview hidden" />
+              <button type="button" class="btn btn-outline btn-sm" id="btnRemoveLogo">Remove Logo</button>
+            </div>
+
+            <div class="settings-actions">
+              <button type="submit" class="btn btn-primary" id="btnSaveSettings">Save Settings</button>
+              <span id="settingsStatus" class="sync-badge"></span>
+            </div>
+          </form>
+        </div>
+      </main>
     </div>
   </section>
 

@@ -68,7 +68,19 @@ function switchAuthTab(tab) {
   $("tabSignup").classList.toggle("active", !isLogin);
   $("loginForm").classList.toggle("hidden", !isLogin);
   $("signupForm").classList.toggle("hidden", isLogin);
+  $("verifyForm").classList.add("hidden");
   $("authMessage").textContent = "";
+}
+
+function showVerifyStep(email) {
+  $("tabLogin").classList.remove("active");
+  $("tabSignup").classList.remove("active");
+  $("loginForm").classList.add("hidden");
+  $("signupForm").classList.add("hidden");
+  $("verifyForm").classList.remove("hidden");
+  $("verifyEmail").value = email || "";
+  $("verifyCode").value = "";
+  $("verifyCode").focus();
 }
 
 $("btnShowLogin").onclick = () => { showView("authView"); switchAuthTab("login"); };
@@ -77,6 +89,7 @@ $("btnShowSignup").onclick = () => { showView("authView"); switchAuthTab("signup
 $("heroStart").onclick = () => { showView("authView"); switchAuthTab("signup"); };
 $("tabLogin").onclick = () => switchAuthTab("login");
 $("tabSignup").onclick = () => switchAuthTab("signup");
+$("btnBackToLoginFromVerify").onclick = () => switchAuthTab("login");
 $("btnBackToLanding").onclick = () => showView("landingView");
 $("navBrand").onclick = (e) => {
   e.preventDefault();
@@ -106,14 +119,18 @@ $("navLogout").onclick = logout;
 $("signupForm").onsubmit = async (e) => {
   e.preventDefault();
   const msg = $("authMessage");
-  msg.textContent = "Creating account...";
+  msg.textContent = "Generating approval code and sending request...";
+
+  const verificationCode = String(Math.floor(100000 + Math.random() * 900000));
   const payload = {
     fullName: $("signupName").value.trim(),
     businessName: $("signupBusiness").value.trim(),
     phone: $("signupPhone").value.trim(),
     email: $("signupEmail").value.trim(),
     password: $("signupPassword").value,
+    verificationCode,
   };
+
   try {
     const res = await fetch(`${API_BASE}/api/signup`, {
       method: "POST",
@@ -124,18 +141,44 @@ $("signupForm").onsubmit = async (e) => {
     if (!res.ok) throw new Error(data.error || "Sign up failed.");
 
     if (EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId && EMAILJS_CONFIG.templateId && window.emailjs) {
-      emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+      await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
         app_name: "Craft Cost",
+        verification_code: verificationCode,
         user_name: payload.fullName,
         business_name: payload.businessName,
         user_email: payload.email,
         user_phone: payload.phone,
         signup_time: new Date().toLocaleString(),
-      }).catch(() => {});
+      });
     }
+
+    showVerifyStep(payload.email);
+    msg.textContent = "Approval code sent to admin (cis.technologies31@gmail.com). Enter the code once approved.";
+  } catch (err) {
+    msg.textContent = err.message || "Could not complete sign-up request.";
+  }
+};
+
+$("verifyForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("authMessage");
+  msg.textContent = "Verifying code...";
+
+  try {
+    const res = await fetch(`${API_BASE}/api/verify-signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: $("verifyEmail").value.trim(),
+        code: $("verifyCode").value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Verification failed.");
 
     currentUser = data.user;
     localStorage.setItem("craftcost_user", JSON.stringify(currentUser));
+    msg.textContent = "";
     enterApp();
   } catch (err) {
     msg.textContent = err.message;
@@ -146,20 +189,28 @@ $("loginForm").onsubmit = async (e) => {
   e.preventDefault();
   const msg = $("authMessage");
   msg.textContent = "Signing in...";
+  const email = $("loginEmail").value.trim();
+
   try {
     const res = await fetch(`${API_BASE}/api/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: $("loginEmail").value.trim(),
+        email,
         password: $("loginPassword").value,
       }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Sign in failed.");
+    if (!res.ok) {
+      if (res.status === 403) {
+        showVerifyStep(email);
+      }
+      throw new Error(data.error || "Sign in failed.");
+    }
 
     currentUser = data.user;
     localStorage.setItem("craftcost_user", JSON.stringify(currentUser));
+    msg.textContent = "";
     enterApp();
   } catch (err) {
     msg.textContent = err.message;

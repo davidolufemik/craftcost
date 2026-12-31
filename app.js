@@ -1,9 +1,9 @@
 const API_BASE = "https://craftcost-api.davidolufemik.workers.dev";
 
 const EMAILJS_CONFIG = {
-  publicKey: "",
-  serviceId: "",
-  templateId: "",
+publicKey: "SuO--k8QzvcLgu_Yj",
+  serviceId: "service_35ax3qr",
+  templateId: "template_vvq20gr",
 };
 
 if (EMAILJS_CONFIG.publicKey && window.emailjs) {
